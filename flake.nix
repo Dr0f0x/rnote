@@ -33,6 +33,7 @@
           alsa-lib,
           appstream,
           desktop-file-utils,
+          gsettings-desktop-schemas,
           wrapGAppsHook4,
           shared-mime-info,
         }:
@@ -78,6 +79,7 @@
             alsa-lib
             cairo
             glib
+            gsettings-desktop-schemas
             gtk4
             libadwaita
             libxml2
@@ -131,6 +133,18 @@
             runHook postInstall
           '';
 
+          # Install a self-contained desktop entry. Meson already generates
+          # one, but its Exec line relies on `rnote` being in PATH. Point it
+          # at the absolute store path so launchers can always start it.
+          postInstall = ''
+            desktop_file="$out/share/applications/${appId}.desktop"
+
+            substituteInPlace "$desktop_file" \
+              --replace-fail "Exec=rnote %f" "Exec=$out/bin/rnote %f"
+
+            desktop-file-validate "$desktop_file"
+          '';
+
           # Ensure the app's own GSettings schemas are visible to GLib at runtime.
           # `wrapGAppsHook4` wraps the binaries; contribute the schema directories
           # to `XDG_DATA_DIRS` explicitly so the app doesn't report
@@ -141,6 +155,9 @@
               --prefix XDG_DATA_DIRS : "$out/share"
               --prefix XDG_DATA_DIRS : "$out/share/glib-2.0"
               --prefix XDG_DATA_DIRS : "$out/share/gsettings-schemas/${pname}-${version}"
+              --prefix XDG_DATA_DIRS : "${gtk4}/share/gsettings-schemas/${gtk4.name}"
+              --prefix XDG_DATA_DIRS : "${gsettings-desktop-schemas}/share/gsettings-schemas/${gsettings-desktop-schemas.name}"
+              --set GDK_PIXBUF_MODULE_FILE "${librsvg}/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache"
             )
           '';
 
